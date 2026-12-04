@@ -1,0 +1,46 @@
+services:
+  web:
+    build: .
+    image: keepsake-site:latest
+    container_name: keepsake-site
+    restart: unless-stopped
+    depends_on:
+      pb:
+        condition: service_healthy
+    ports:
+      - "${HOST_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "--quiet", "http://localhost/"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+
+  pb:
+    build:
+      context: ./pb
+    image: keepsake-pb:latest
+    container_name: keepsake-pb
+    restart: unless-stopped
+    # Not published — only nginx (via the `web` service on the same docker
+    # network) reaches PocketBase. The admin UI is exposed through nginx at /_/.
+    expose:
+      - "8090"
+    environment:
+      # Bootstrap superuser, required on every boot. The pb container runs
+      # `pocketbase superuser upsert` with these before serving traffic.
+      # The `${VAR:?...}` form aborts `docker compose up` if either is unset
+      # or empty, so the stack never starts without valid credentials.
+      PB_SUPERUSER_EMAIL: ${PB_SUPERUSER_EMAIL:?PB_SUPERUSER_EMAIL must be set in .env (copy .env.example to .env and fill it in)}
+      PB_SUPERUSER_PASSWORD: ${PB_SUPERUSER_PASSWORD:?PB_SUPERUSER_PASSWORD must be set in .env (min 10 chars; copy .env.example to .env and fill it in)}
+    volumes:
+      # SQLite db + uploaded files. Bind mount so the host can `tar` it for backup.
+      - ./pb_data:/pb/pb_data
+      # Migrations are read-only — PB only loads them, never writes.
+      - ./pb/pb_migrations:/pb/pb_migrations:ro
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "--quiet", "http://127.0.0.1:8090/api/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 5
+      start_period: 10s

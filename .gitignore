@@ -1,0 +1,17 @@
+# PocketBase data — SQLite db and uploaded files. Bind-mounted at runtime,
+# never committed.
+pb_data/
+
+# Local env overrides
+.env
+!.env.example
+
+# OS / editor
+.DS_Store
+*.swp
+*.swo
+
+# Kept locally, out of the public repo: the design tool's handoff brief and
+# the old implementation plans (local paths, personal names).
+HANDOFF_PROMPT.md
+docs/superpowers/
